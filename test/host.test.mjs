@@ -393,6 +393,31 @@ test('nested screenshot is injected into its agent only after the enclosing tool
   assert.equal(injected.length,1)
 })
 
+test('DSH 0.3 groups child screenshots by parent token across distinct parent descriptors', t => {
+  const ctx = new Context()
+  t.after(() => ctx.fiber.dispose())
+  ctx.provide('tools', { register: () => () => {} })
+  registerTools(ctx, { current: () => defaultConfig() })
+  const injected = []
+  const agent = { inject: message => injected.push(message.content[0].attachment.attachmentId) }
+  const parent = Symbol('root')
+  const failed = Symbol('failed')
+  function screenshot(token, id) {
+    const image = { attachmentId: id, mediaType: 'image/png', bytes: 1, width: 1, height: 1 }
+    const exec = { name: 'instabox', token: Symbol('child'), parent: { token, environment: {} }, agent, signal: signal() }
+    ctx.emit('tools/result', exec, { isError: false, content: [{ type: 'image', attachment: image }],
+      meta: { instabox: { jobId: id, result: { image } } } })
+  }
+  screenshot(parent, 'first')
+  screenshot(failed, 'discarded')
+  screenshot(parent, 'second')
+  assert.deepEqual(injected, [])
+  ctx.emit('tools/result', { name: 'run_code', token: failed, agent, signal: signal() }, { isError: true, content: [] })
+  assert.deepEqual(injected, [])
+  ctx.emit('tools/result', { name: 'run_code', token: parent, agent, signal: signal() }, { isError: false, content: [] })
+  assert.deepEqual(injected, ['first', 'second'])
+})
+
 test('error surfaces redact raw provider bodies and keys but preserve safe corrective details and operation ID',()=>{
   assert.equal(safeError(new Error('raw password ibk_something <html>')), 'Instabox 操作失败。请检查连接、账号权限及云端状态。')
   const wrong={code:'invalid_input',operationId:'op_safe123'}
