@@ -101,6 +101,7 @@ async function nativeModule(name,providers){
   runInNewContext(source,{
     window:{__ModuleLoader__:{load:({factory})=>{
       const require=id=>{
+        if (!(id in providers)) id = id.replace(/\/client$/, '')
         if(!(id in providers))throw Error('Unprovided native factory dependency: '+id)
         return providers[id]
       }
