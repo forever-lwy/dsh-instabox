@@ -1,3 +1,5 @@
+import { SessionDataService } from '@deepseek-ai/dsh-session-data'
+import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtemp, rm} from 'node:fs/promises'
@@ -7,7 +9,7 @@ import {Context} from '@deepseek-ai/cordis'
 import {TypertRegistry} from '@deepseek-ai/dsh-typert-registry'
 import {SystemPrompt} from '@deepseek-ai/dsh-system-prompt'
 import {ToolRuntime} from '@deepseek-ai/dsh-tools'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import * as Plugin from '../lib/index.js'
 
 test('actual plugin activates and removes its tools and RPC service under the shipped runtimes', async t => {
@@ -22,9 +24,11 @@ test('actual plugin activates and removes its tools and RPC service under the sh
     await rm(directory, {recursive: true, force: true})
   })
   new TypertRegistry(ctx)
-  new SystemPrompt(ctx, {includeHarnessIdentity: false, includeRuntimeContext: false})
+  new SessionDataService(ctx)
+  new SessionProjectionRegistry(ctx)
+  await ctx.plugin(SystemPrompt, {includeHarnessIdentity: false, includeRuntimeContext: false})
   new ToolRuntime(ctx)
-  await ctx.plugin(NativeToolExecutor)
+  await ctx.plugin(NativeToolRegistry)
   ctx.provide('credentials', {describe: async () => ({configured: false, writable: true}), resolve: async () => undefined})
   ctx.provide('attachments', {saveImage: async () => {throw new Error('activation must not generate screenshots')}})
   const toolNames = ['instabox']
